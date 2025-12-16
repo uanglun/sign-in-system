@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>簽到系統</title>
+    <style>
+        /* --- 共同基礎樣式 --- */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f4f9;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        /* 頁面容器基礎設定 */
+        .page-container {
+            display: none; 
+            justify-content: center;
+            align-items: center;
+            width: 100%;
+            height: 100vh;
+            flex-direction: column;
+            position: absolute; 
+            top: 0;
+            left: 0;
+            background-color: #f4f4f9; 
+        }
+        
+        #main-system-page {
+            justify-content: flex-start;
+            height: auto;
+            min-height: 100vh;
+            padding-top: 20px;
+            position: relative; 
+        }
+
+        /* 登入/註冊容器 */
+        .auth-container {
+            background-color: #ffffff;
+            padding: 40px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            width: 300px;
+            text-align: center;
+        }
+        
+        .auth-container h2 { color: #333; margin-bottom: 25px; border-bottom: 2px solid #5cb85c; padding-bottom: 10px; }
+        .input-group { margin-bottom: 20px; text-align: left; }
+        .input-group label { display: block; margin-bottom: 5px; font-weight: bold; color: #555; }
+        .input-group input { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; }
+        .btn { width: 100%; padding: 10px; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; margin-top: 10px; transition: background-color 0.3s; }
+        .login-btn { background-color: #5cb85c; color: white; }
+        .login-btn:hover { background-color: #4cae4c; }
+        .secondary-btn { background-color: #007bff; color: white; margin-top: 5px; }
+        .secondary-btn:hover { background-color: #0056b3; }
+        .back-btn { background-color: #6c757d; color: white; }
+        .back-btn:hover { background-color: #5a6268; }
+        .message { margin-top: 15px; font-weight: bold; min-height: 20px; }
+
+        /* --- 簽到主畫面樣式 --- */
+        .header { width: 80%; max-width: 800px; display: flex; justify-content: space-between; align-items: center; padding: 0 0 20px 0; margin-bottom: 20px; }
+        .logout-btn { padding: 8px 15px; background-color: #dc3545; color: white; border: none; border-radius: 5px; cursor: pointer; transition: background-color 0.3s; }
+        .calendar-container { background-color: #ffffff; padding: 30px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1); width: 80%; max-width: 800px; }
+        
+        /* 月份導航區塊 */
+        .month-navigation {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .month-navigation button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background-color 0.3s;
+        }
+
+        .month-navigation button:hover {
+            background-color: #0056b3;
+        }
+
+        .month-header { 
+            text-align: center; 
+            flex-grow: 1; /* 讓標題佔據中間所有空間 */
+            font-size: 24px; 
+            color: #28a745; 
+            font-weight: bold; 
+        }
+
+        .calendar-weekdays { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-weight: bold; color: #777; border-bottom: 1px solid #ddd; padding-bottom: 10px; margin-bottom: 10px; }
+        .calendar-dates { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+        
+        .day-cell { 
+            padding: 15px 5px; 
+            text-align: center; 
+            border-radius: 5px; 
+            background-color: #f8f9fa; 
+            color: #333; 
+            min-height: 40px; 
+            display: flex; 
+            flex-direction: column; 
+            justify-content: center; 
+            align-items: center; 
+            cursor: default; 
+            transition: transform 0.1s; /* 優化顯示風格：新增動畫效果 */
+        }
+        
+        .current-day { 
+            background-color: #fff3cd; 
+            border: 2px solid #ffc107; 
+            font-weight: bold; 
+        }
+        
+        .past-day { 
+            color: #aaa; 
+            background-color: #eee; 
+        }
+
+        /* 優化顯示風格：未來日期的淡化處理 */
+        .future-day {
+            background-color: #f0f0f0; 
+            color: #ccc;
+        }
+        
+        .signed-in { 
+            background-color: #28a745; 
+            color: white; 
+            font-weight: bold; 
+            border: 2px solid #28a745; 
+            /* 優化顯示風格：已簽到日期的互動效果 */
+            transform: scale(1.05); 
+            box-shadow: 0 0 8px rgba(40, 167, 69, 0.5); 
+        }
+
+        /* 確保當前月份的按鈕區塊顯示/隱藏 */
+        #actionArea {
+            display: flex;
+            justify-content: center; 
+            gap: 15px; 
+            align-items: flex-start; 
+        }
+        
+        .signin-button { padding: 12px 30px; background-color: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 18px; transition: background-color 0.3s; }
+        .delete-signin-button { padding: 12px 15px; background-color: #dc3545; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; transition: background-color 0.3s; }
+        .delete-signin-button:hover:not(:disabled) { background-color: #c82333; }
+        .signin-button:hover:not(:disabled) { background-color: #0056b3; }
+        .signin-button:disabled, .delete-signin-button:disabled { background-color: #6c757d; cursor: not-allowed; opacity: 0.6; }
+        .status-message { margin-top: 15px; font-size: 16px; font-weight: bold; min-height: 20px; }
+    </style>
+</head>
+<body>
+
+    <div id="login-page" class="page-container"> 
+        <div class="auth-container">
+            <h2>使用者登入</h2>
+            <div class="input-group">
+                <label for="login-username">帳號</label>
+                <input type="text" id="login-username" placeholder="請輸入帳號">
+            </div>
+            <div class="input-group">
+                <label for="login-password">密碼</label>
+                <input type="password" id="login-password" placeholder="請輸入密碼">
+            </div>
+            <button class="btn login-btn" onclick="handleLogin()">登入</button>
+            <button class="btn secondary-btn" onclick="showPage('register')">註冊新帳號</button>
+            <p class="message" id="loginMessage"></p>
+        </div>
+    </div>
+
+    <div id="register-page" class="page-container">
+        <div class="auth-container">
+            <h2>註冊新帳號</h2>
+            <div class="input-group">
+                <label for="reg-username">新帳號名稱</label>
+                <input type="text" id="reg-username" placeholder="請輸入新帳號">
+            </div>
+            <div class="input-group">
+                <label for="reg-password">設定密碼</label>
+                <input type="password" id="reg-password" placeholder="請設定密碼">
+            </div>
+            <button class="btn login-btn" onclick="handleRegister()">完成註冊</button>
+            <button class="btn back-btn" onclick="showPage('login')">返回登入</button>
+            <p class="message" id="registerMessage"></p>
+        </div>
+    </div>
+
+
+    <div id="main-system-page" class="page-container">
+        <div class="header">
+            <h1 id="welcomeUser">簽到系統</h1>
+            <button class="logout-btn" onclick="logout()">登出</button>
+        </div>
+
+        <div class="calendar-container">
+            <div class="month-navigation">
+                <button onclick="prevMonth()"> &lt; 上一月</button>
+                <div id="monthTitle" class="month-header"></div>
+                <button onclick="nextMonth()"> 下一月 &gt; </button>
+            </div>
+            
+            <div class="calendar-weekdays">
+                <span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span>
+            </div>
+            <div id="calendarGrid" class="calendar-dates">
+            </div>
+
+            <div class="status-message-container">
+                <div id="actionArea" class="action-area">
+                    <button id="mainSignInButton" class="signin-button" onclick="handleSignIn()">
+                        點擊簽到
+                    </button>
+                    <button id="deleteSignInButton" class="delete-signin-button" onclick="handleDeleteSignIn()">
+                        刪除今日簽到
+                    </button>
+                </div>
+                <div id="statusMessage" class="status-message"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 核心資料儲存鍵與預設帳號 ---
+        const ALL_ACCOUNTS_KEY = 'allSystemAccounts';
+        const CURRENT_USER_KEY = 'currentUser';
+        const DEFAULT_ACCOUNTS = {
+            "Brock_king": "lunlun1204",
+            "Wan Ru": "liu00912"
+        };
+        
+        // --- 日期與簽到記錄變數 ---
+        const TODAY = new Date();
+        const CURRENT_YEAR = TODAY.getFullYear();
+        const CURRENT_MONTH = TODAY.getMonth(); // 0-11
+        const CURRENT_DAY = TODAY.getDate();
+
+        // **新增**：當前日曆顯示的年份和月份
+        let displayYear = CURRENT_YEAR; 
+        let displayMonth = CURRENT_MONTH; 
+        
+        let signInRecords = {}; 
+
+        // --- 資料存取函數 (依賴 localStorage) ---
+        
+        function getAllAccounts() {
+            try {
+                let accounts = JSON.parse(localStorage.getItem(ALL_ACCOUNTS_KEY));
+                if (!accounts) {
+                    accounts = DEFAULT_ACCOUNTS;
+                    localStorage.setItem(ALL_ACCOUNTS_KEY, JSON.stringify(accounts));
+                }
+                return accounts;
+            } catch (e) {
+                console.error("無法訪問 localStorage 帳號資料:", e);
+                return DEFAULT_ACCOUNTS;
+            }
+        }
+
+        function loadUserRecords(username) {
+            try {
+                const userRecordKey = `${username}_records`;
+                signInRecords = JSON.parse(localStorage.getItem(userRecordKey)) || {};
+            } catch (e) {
+                console.error("無法加載用戶簽到記錄:", e);
+                signInRecords = {};
+            }
+        }
+
+        function saveUserRecords(username) {
+            try {
+                const userRecordKey = `${username}_records`;
+                localStorage.setItem(userRecordKey, JSON.stringify(signInRecords));
+            } catch (e) {
+                console.error("無法保存用戶簽到記錄:", e);
+            }
+        }
+
+        // --- 畫面切換函數 ---
+        function showPage(pageName) {
+            
+            let pageId;
+            if (pageName === 'login') {
+                pageId = 'login-page';
+            } else if (pageName === 'register') {
+                pageId = 'register-page';
+            } else if (pageName === 'main') {
+                pageId = 'main-system-page';
+            } else {
+                console.error(`無效的頁面名稱: ${pageName}`);
+                return;
+            }
+
+            document.getElementById('login-page').style.display = 'none';
+            document.getElementById('register-page').style.display = 'none';
+            document.getElementById('main-system-page').style.display = 'none';
+
+            const container = document.getElementById(pageId);
+            if (container) {
+                container.style.display = 'flex'; 
+                
+                if (pageName === 'login') {
+                    document.getElementById('login-username').value = '';
+                    document.getElementById('login-password').value = '';
+                    document.getElementById('loginMessage').textContent = '';
+                } else if (pageName === 'register') {
+                    document.getElementById('reg-username').value = '';
+                    document.getElementById('reg-password').value = '';
+                    document.getElementById('registerMessage').textContent = '';
+                } else if (pageName === 'main') {
+                    const user = localStorage.getItem(CURRENT_USER_KEY);
+                    if (user) {
+                        loadUserRecords(user); 
+                        document.getElementById('welcomeUser').textContent = `${user} 的簽到系統`;
+                        
+                        // 重置為當前月份並渲染
+                        displayYear = CURRENT_YEAR;
+                        displayMonth = CURRENT_MONTH;
+                        renderCalendar();
+                    } else {
+                        showPage('login'); 
+                    }
+                }
+            } else {
+                console.error(`嚴重錯誤：找不到 ID 為 ${pageId} 的頁面容器。`);
+            }
+        }
+        
+        // --- 登入/註冊/登出邏輯 (與上一個版本相同) ---
+        function handleLogin() {
+            const usernameInput = document.getElementById('login-username').value.trim();
+            const passwordInput = document.getElementById('login-password').value;
+            const messageElement = document.getElementById('loginMessage');
+            
+            const accounts = getAllAccounts();
+
+            if (usernameInput in accounts && accounts[usernameInput] === passwordInput) {
+                localStorage.setItem(CURRENT_USER_KEY, usernameInput);
+                messageElement.style.color = 'green';
+                messageElement.textContent = `登入成功！正在進入系統...`;
+                
+                setTimeout(() => showPage('main'), 500); 
+                
+            } else {
+                messageElement.style.color = 'red';
+                messageElement.textContent = '帳號或密碼錯誤，請重新輸入。';
+                document.getElementById('login-password').value = '';
+            }
+        }
+
+        function handleRegister() {
+            const username = document.getElementById('reg-username').value.trim();
+            const password = document.getElementById('reg-password').value;
+            const messageElement = document.getElementById('registerMessage');
+            
+            let accounts = getAllAccounts();
+
+            if (username.length < 4 || password.length < 4) {
+                messageElement.style.color = 'red';
+                messageElement.textContent = '帳號和密碼長度至少需為 4 個字元。';
+                return;
+            }
+
+            if (username in accounts) {
+                messageElement.style.color = 'red';
+                messageElement.textContent = '此帳號名稱已被註冊，請更換一個。';
+                return;
+            }
+
+            accounts[username] = password;
+            localStorage.setItem(ALL_ACCOUNTS_KEY, JSON.stringify(accounts));
+
+            messageElement.style.color = 'green';
+            messageElement.textContent = `註冊成功！帳號: ${username}。請點擊 '返回登入'。`;
+            
+            document.getElementById('reg-username').value = '';
+            document.getElementById('reg-password').value = '';
+        }
+
+        function logout() {
+            if (confirm("確定要登出嗎？")) {
+                localStorage.removeItem(CURRENT_USER_KEY); 
+                showPage('login'); 
+            }
+        }
+
+        // --- 月份導航函數 (新增) ---
+        function prevMonth() {
+            if (displayMonth === 0) {
+                displayMonth = 11;
+                displayYear--;
+            } else {
+                displayMonth--;
+            }
+            renderCalendar();
+        }
+
+        function nextMonth() {
+            if (displayMonth === 11) {
+                displayMonth = 0;
+                displayYear++;
+            } else {
+                displayMonth++;
+            }
+            renderCalendar();
+        }
+        
+        // --- 簽到日曆/操作邏輯 (更新為使用 displayYear/displayMonth) ---
+        function isSigned(year, month, day) {
+            const dateKey = `${year}-${month + 1}-${day}`;
+            return !!signInRecords[dateKey]; 
+        }
+
+        function renderCalendar() {
+            document.getElementById('monthTitle').textContent = `${displayYear}年${displayMonth + 1}月`;
+            const grid = document.getElementById('calendarGrid');
+            grid.innerHTML = '';
+
+            const firstDayOfMonth = new Date(displayYear, displayMonth, 1);
+            const startingDayOfWeek = firstDayOfMonth.getDay(); 
+            const daysInMonth = new Date(displayYear, displayMonth + 1, 0).getDate();
+
+            for (let i = 0; i < startingDayOfWeek; i++) {
+                const emptyCell = document.createElement('div');
+                emptyCell.className = 'day-cell past-day'; // 使用 past-day 樣式填充
+                grid.appendChild(emptyCell);
+            }
+
+            for (let day = 1; day <= daysInMonth; day++) {
+                const cell = document.createElement('div');
+                cell.className = 'day-cell';
+                cell.textContent = day;
+                
+                // 判斷日期狀態時，使用 displayYear/displayMonth
+                const isToday = (displayYear === CURRENT_YEAR && displayMonth === CURRENT_MONTH && day === CURRENT_DAY);
+                
+                // 判斷是否為「過去」的日期
+                const isPast = (displayYear < CURRENT_YEAR || 
+                                (displayYear === CURRENT_YEAR && displayMonth < CURRENT_MONTH) || 
+                                (displayYear === CURRENT_YEAR && displayMonth === CURRENT_MONTH && day < CURRENT_DAY));
+                
+                // 判斷是否為「未來」的日期 (當月今日之後)
+                const isFuture = (displayYear > CURRENT_YEAR || 
+                                  (displayYear === CURRENT_YEAR && displayMonth > CURRENT_MONTH) || 
+                                  (displayYear === CURRENT_YEAR && displayMonth === CURRENT_MONTH && day > CURRENT_DAY));
+
+
+                if (isToday) {
+                    cell.classList.add('current-day');
+                } else if (isPast) {
+                    cell.classList.add('past-day');
+                } else if (isFuture) {
+                    cell.classList.add('future-day'); // 新增未來日期樣式
+                }
+                
+                const signed = isSigned(displayYear, displayMonth, day);
+                if (signed) {
+                    cell.classList.remove('current-day', 'past-day', 'future-day');
+                    cell.classList.add('signed-in');
+                    cell.textContent = `${day} (已簽)`;
+                }
+
+                grid.appendChild(cell);
+            }
+            
+            // 只有在顯示當前月份時，才顯示簽到按鈕
+            if (displayYear === CURRENT_YEAR && displayMonth === CURRENT_MONTH) {
+                document.getElementById('actionArea').style.display = 'flex';
+                document.getElementById('statusMessage').style.display = 'block';
+                updateSignInButtonStatus();
+            } else {
+                document.getElementById('actionArea').style.display = 'none';
+                document.getElementById('statusMessage').style.display = 'none';
+            }
+        }
+
+        function handleSignIn() {
+            const todayKey = `${CURRENT_YEAR}-${CURRENT_MONTH + 1}-${CURRENT_DAY}`;
+            const statusMsg = document.getElementById('statusMessage');
+            const currentUser = localStorage.getItem(CURRENT_USER_KEY);
+
+            if (!currentUser) return; 
+
+            if (isSigned(CURRENT_YEAR, CURRENT_MONTH, CURRENT_DAY)) {
+                statusMsg.textContent = "今天您已經簽到過了！";
+                statusMsg.style.color = 'orange';
+                return;
+            }
+            
+            signInRecords[todayKey] = true;
+            saveUserRecords(currentUser); 
+
+            statusMsg.textContent = `簽到成功！時間: ${new Date().toLocaleTimeString('zh-TW')}`;
+            statusMsg.style.color = 'green';
+            
+            // 重新渲染當前顯示的日曆
+            renderCalendar();
+        }
+
+        function handleDeleteSignIn() {
+            const todayKey = `${CURRENT_YEAR}-${CURRENT_MONTH + 1}-${CURRENT_DAY}`;
+            const statusMsg = document.getElementById('statusMessage');
+            const currentUser = localStorage.getItem(CURRENT_USER_KEY);
+            
+            if (!currentUser) return;
+
+            if (!isSigned(CURRENT_YEAR, CURRENT_MONTH, CURRENT_DAY)) {
+                statusMsg.textContent = "今天尚未簽到，無需刪除！";
+                statusMsg.style.color = 'orange';
+                return;
+            }
+            
+            if (confirm("您確定要刪除今天的簽到記錄嗎？")) {
+                delete signInRecords[todayKey];
+                saveUserRecords(currentUser); 
+
+                statusMsg.textContent = `已成功刪除今天的簽到記錄。`;
+                statusMsg.style.color = 'red';
+                
+                // 重新渲染當前顯示的日曆
+                renderCalendar(); 
+            }
+        }
+
+        function updateSignInButtonStatus() {
+            const signInBtn = document.getElementById('mainSignInButton');
+            const deleteBtn = document.getElementById('deleteSignInButton');
+            const statusMsg = document.getElementById('statusMessage');
+            
+            // 判斷的是「今天」是否簽到
+            const signed = isSigned(CURRENT_YEAR, CURRENT_MONTH, CURRENT_DAY);
+
+            if (signed) {
+                signInBtn.textContent = "今天已簽到";
+                signInBtn.disabled = true;
+                deleteBtn.disabled = false;
+                statusMsg.textContent = "您今天已完成簽到！";
+                statusMsg.style.color = 'green';
+            } else {
+                signInBtn.textContent = "點擊簽到";
+                signInBtn.disabled = false;
+                deleteBtn.disabled = true;
+                statusMsg.textContent = "";
+            }
+        }
+        
+        // --- 系統初始化 ---
+        document.addEventListener('DOMContentLoaded', () => {
+            getAllAccounts(); 
+
+            if (localStorage.getItem(CURRENT_USER_KEY)) {
+                showPage('main'); 
+            } else {
+                showPage('login'); 
+            }
+        });
+    </script>
+
+</body>
+</html>
